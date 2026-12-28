@@ -511,13 +511,15 @@ class RelayGateAgent:
                 )
 
             try:
+                # Omit output_config during tool-use turns so the model can emit natural
+                # planning text alongside tool_use blocks instead of locking into a premature
+                # end_turn JSON object mid-workflow.
                 response = await anyio.to_thread.run_sync(
                     lambda: client.messages.create(
                         model=model,
                         max_tokens=2048,
                         system=system_blocks,
                         tools=cached_tools,
-                        output_config=output_config,
                         messages=messages,
                     )
                 )
@@ -600,7 +602,7 @@ class RelayGateAgent:
 
             if stop_reason == "max_tokens":
                 return AgentAnswer(
-                    answer="Response exceeded token output limit before finishing structured JSON. Escalating for review.",
+                    answer="Response exceeded token output limit before finishing. Escalating for review.",
                     action="escalated",
                     should_escalate=True,
                     escalation_reason="MAX_TOKENS_TRUNCATED",
@@ -625,4 +627,77 @@ class RelayGateAgent:
                     confidence=1.0,
                 )
 
-            return _parse_structured_answer(response)
+            # Final synthesis turn: force strict JSON Schema via output_config while keeping
+            # cached_tools + tool_choice="none" so the entire tool/system prefix stays cached.
+            messages.append({"role": "assistant", "content": response.content})
+            messages.append(
+                {
+                    "role": "user",
+                    "content": (
+                        "Now serialize your exact final response into the required strict JSON schema. "
+                        "Use only verified citations (exact chunk_id strings retrieved above) and exact "
+                        "verified IDs/amounts from tool outputs."
+                    ),
+                }
+            )
+            try:
+                final_resp = await anyio.to_thread.run_sync(
+                    lambda: client.messages.create(
+                        model=model,
+                        max_tokens=2048,
+                        system=system_blocks,
+                        tools=cached_tools,
+                        tool_choice={"type": "none"},
+                        output_config=output_config,
+                        messages=messages,
+                    )
+                )
+            except Exception as exc:
+                return AgentAnswer(
+                    answer=(
+                        "Unable to finalize structured JSON response from Claude API. "
+                        "Escalating for human follow-up."
+                    ),
+                    action="escalated",
+                    should_escalate=True,
+                    escalation_reason=f"STRUCTURED_FINALIZE_ERROR: {type(exc).__name__}",
+                    confidence=0.0,
+                )
+
+            usage.turns += 1
+            f_usage = getattr(final_resp, "usage", None)
+            f_in = int(getattr(f_usage, "input_tokens", 0) or 0)
+            f_out = int(getattr(f_usage, "output_tokens", 0) or 0)
+            f_cw = int(getattr(f_usage, "cache_creation_input_tokens", 0) or 0)
+            f_cr = int(getattr(f_usage, "cache_read_input_tokens", 0) or 0)
+            f_cost = estimate_cost_usd(
+                model=model,
+                input_tokens=f_in,
+                output_tokens=f_out,
+                cache_creation_input_tokens=f_cw,
+                cache_read_input_tokens=f_cr,
+            )
+            usage.input_tokens += f_in
+            usage.output_tokens += f_out
+            usage.cache_creation_input_tokens += f_cw
+            usage.cache_read_input_tokens += f_cr
+            usage.estimated_cost_usd = round(usage.estimated_cost_usd + f_cost, 6)
+            loop_guard.record_turn(cost_usd=f_cost)
+
+            if getattr(final_resp, "stop_reason", None) == "max_tokens":
+                return AgentAnswer(
+                    answer="Structured final response exceeded token output limit. Escalating for review.",
+                    action="escalated",
+                    should_escalate=True,
+                    escalation_reason="MAX_TOKENS_TRUNCATED",
+                    confidence=0.0,
+                )
+            if getattr(final_resp, "stop_reason", None) == "refusal":
+                return AgentAnswer(
+                    answer="I cannot fulfill this request due to safety or policy restrictions.",
+                    action="refused",
+                    should_escalate=True,
+                    escalation_reason="MODEL_REFUSAL",
+                    confidence=1.0,
+                )
+            return _parse_structured_answer(final_resp)

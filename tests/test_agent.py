@@ -143,6 +143,16 @@ async def test_live_agent_path_uses_prompt_caching_and_structured_output(tmp_pat
             cache_read_input_tokens=0,
         ),
     )
+    turn2 = SimpleNamespace(
+        stop_reason="end_turn",
+        content=[SimpleNamespace(type="text", text="Enterprise v2 limits are 5,000 RPM and 5M TPM.")],
+        usage=SimpleNamespace(
+            input_tokens=200,
+            output_tokens=30,
+            cache_creation_input_tokens=0,
+            cache_read_input_tokens=1400,
+        ),
+    )
     final_json = (
         '{"answer": "Current Enterprise limits are 5,000 RPM and 5M TPM under rate_limits_v2.",'
         '"action": "answered","should_escalate": false,"escalation_reason": null,'
@@ -150,7 +160,7 @@ async def test_live_agent_path_uses_prompt_caching_and_structured_output(tmp_pat
         '"policy_checks": ["active_policy_verified"],"credit_amount_usd": null,'
         '"confidence": 0.94,"follow_up_questions": []}'
     )
-    turn2 = SimpleNamespace(
+    turn3 = SimpleNamespace(
         stop_reason="end_turn",
         content=[SimpleNamespace(type="text", text=final_json)],
         usage=SimpleNamespace(
@@ -160,7 +170,7 @@ async def test_live_agent_path_uses_prompt_caching_and_structured_output(tmp_pat
             cache_read_input_tokens=1400,
         ),
     )
-    fake_client.messages.create.side_effect = [turn1, turn2]
+    fake_client.messages.create.side_effect = [turn1, turn2, turn3]
 
     agent = RelayGateAgent(settings=settings, anthropic_client=fake_client)
     trace = await agent.run(
@@ -174,11 +184,15 @@ async def test_live_agent_path_uses_prompt_caching_and_structured_output(tmp_pat
     assert trace.answer.action == "answered"
     assert trace.answer.citations == ["rate_limits_v2#tier-limits"]
     assert trace.usage.cache_creation_input_tokens == 1400
-    assert trace.usage.cache_read_input_tokens == 1400
+    assert trace.usage.cache_read_input_tokens == 2800
     assert trace.usage.estimated_cost_usd > 0
 
     first_kwargs = fake_client.messages.create.call_args_list[0].kwargs
-    assert "output_config" in first_kwargs
-    assert first_kwargs["output_config"]["format"]["type"] == "json_schema"
+    assert "output_config" not in first_kwargs
     assert first_kwargs["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert first_kwargs["tools"][-1]["cache_control"] == {"type": "ephemeral"}
+
+    final_kwargs = fake_client.messages.create.call_args_list[2].kwargs
+    assert final_kwargs["tool_choice"] == {"type": "none"}
+    assert final_kwargs["output_config"]["format"]["type"] == "json_schema"
+    assert final_kwargs["tools"][-1]["cache_control"] == {"type": "ephemeral"}
