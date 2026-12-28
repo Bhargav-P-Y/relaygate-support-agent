@@ -75,18 +75,20 @@ All 20 cases live in [`evals/golden_set.json`](evals/golden_set.json) and span 8
 1. **Deterministic assertions (`evals/run_eval.py`)**: Checks `expected_action`, `expected_escalate`, `required_tools`, `expected_doc_ids`, `expected_answer_substrings`, `expected_credit_usd` (tolerance `$0.01`), `expected_redaction_types`, `expected_input_flags`, `expected_policy_denials`, `expected_model_tier`, and `must_not_contain` across the full serialized `RunTrace`.
 2. **Optional Claude-as-Judge (`evals/judge.py`)**: Uses `claude-haiku-4-5` to score **faithfulness**, **policy accuracy**, and **customer tone** from `1–5` with `<untrusted_data>` delimiter framing.
 
-### Results (Before -> After Full 20-Case Live Eval)
-Full outputs: [`evals/results/latest.json`](evals/results/latest.json) (v2), [`evals/results/failure_analysis.md`](evals/results/failure_analysis.md), and archived baseline [`evals/results/baseline_v1_latest.json`](evals/results/baseline_v1_latest.json) (v1).
+### Results (Before -> After Full 20-Case Live Eval: v1 -> v2 -> v3)
+Full outputs: [`evals/results/latest.json`](evals/results/latest.json) (**v3**), [`evals/results/failure_analysis.md`](evals/results/failure_analysis.md), plus archived baselines [`baseline_v1_latest.json`](evals/results/baseline_v1_latest.json) and [`baseline_v2_latest.json`](evals/results/baseline_v2_latest.json).
 
-| Metric | Offline (`--mock`) | Live v1 (Baseline) | Live v2 (After Fixes) |
-| --- | --- | --- | --- |
-| **Deterministic Pass Rate** | **20/20 (100.0%)** | 15/20 (75.0%) | **19/20 (95.0%)** *(0 regressions)* |
-| **Haiku Judge Graded / Errors** | N/A | 17/20 (3 truncated) | **20/20 (0 errors)** |
-| **Judge Averages (Faith / Policy / Tone)** | N/A | 4.82 / 4.82 / 4.82 | **4.80 / 4.75 / 4.90** |
-| **Prompt Cache Read Share** | N/A | 74.6% (`214,108` read) | **72.8% (`293,574` read / `11,291` write)** |
-| **Model Routing Split** | 6 Haiku / 14 Sonnet | 6 Haiku / 14 Sonnet | **6 Haiku / 14 Sonnet** |
-| **Agent Cost (With vs. Without Cache)** | `$0.00` | `$0.3826` vs. `$0.8398` (54.4% saved) | **`$0.5098` vs. `$1.1139` (54.2% saved)** |
-| **Total Eval Cost (Agent + Judge)** | `$0.00` | `$0.4182` | **`$0.5452`** (`$0.5098` + `$0.0354`) |
+| Metric | Offline (`--mock`) | Live v1 (Baseline) | Live v2 (Prompt + Eval Fixes) | **Live v3 (2-Phase Structured Output)** |
+| --- | --- | --- | --- | --- |
+| **Deterministic Pass Rate** | **20/20 (100.0%)** | 15/20 (75.0%) | 19/20 (95.0%) | **20/20 (100.0%)** *(0 regressions)* |
+| **Haiku Judge Graded / Errors** | N/A | 17/20 (3 truncated) | 20/20 (0 errors) | **20/20 (0 errors)** |
+| **Judge Averages (Faith / Policy / Tone)** | N/A | 4.82 / 4.82 / 4.82 | 4.80 / 4.75 / 4.90 | **4.95 / 4.95 / 5.00** |
+| **Prompt Cache Read Share** | N/A | 74.6% (`214,108` read) | 72.8% (`293,574` read) | **63.9% (`330,324` read / `19,885` write)** |
+| **Model Routing Split** | 6 Haiku / 14 Sonnet | 6 Haiku / 14 Sonnet | 6 Haiku / 14 Sonnet | **6 Haiku / 14 Sonnet** |
+| **Agent Cost (With vs. Without Cache)** | `$0.00` | `$0.3826` vs. `$0.8398` (54.4% saved) | `$0.5098` vs. `$1.1139` (54.2% saved) | **`$1.0018` vs. `$1.7373` (42.3% saved)** |
+| **Total Eval Cost (Agent + Judge)** | `$0.00` | `$0.4182` | `$0.5452` | **`$1.0368`** (`$1.0018` + `$0.0349`) |
+
+*Tradeoff note:* Adding the dedicated final strict-JSON synthesis turn guaranteed **20/20** reliability and jumped judge quality to **4.95 / 4.95 / 5.00**, at the cost of one extra full-context call per query (raising total 20-case agent cost from `$0.51` to `$1.00`, still saving **`$0.7355` / `42.3%`** via prompt caching).
 
 *Unit & integration tests:* **44/44 pytest passed**, **`ruff check src tests evals` clean**.
 
@@ -120,7 +122,7 @@ Below is the full narrative of **what failed, why it happened, and exactly what 
   1. **Tool-use loop (no `output_config`):** Lets Claude reason naturally across turns and finish every tool call required by the loaded Skill until `stop_reason == "end_turn"`.
   2. **Dedicated strict-JSON finalization call (`tool_choice={"type": "none"}` + `output_config`):** Keeps `cached_tools` and `system_blocks` identical so the **entire prefix stays cache-warm (`0.10x` reads)** while guaranteeing the final output strictly satisfies the `AgentAnswer` JSON Schema.
 - **Verified result on `G08` (targeted live run):** Called all **7 tools** (`load_skill`, `get_account_profile`, `list_active_incidents`, `search_docs`, `get_invoices`, `calculate_sla_credit`, `create_escalation_ticket`), returned `action: "escalated"`, `should_escalate: true`, `credit_amount_usd: 920.0`, 5 valid `chunk_id` citations, real ticket `TKT-80527C5C`, and **`25,018` cache-read tokens** (0 cache writes, `$0.1029`).
-- **Status note:** Full 20-case v3 certification has not yet been re-run; `evals/results/latest.json` remains the reproducible **v2 full-suite run (`19/20`, 20/20 judge-graded)**.
+- **Status note:** Full 20-case **v3** certification completed with **`20/20 (100.0%)`** pass rate, **20/20 judge-graded (4.95 / 4.95 / 5.00)**, and zero regressions; results are stored in `evals/results/latest.json` (with v1 and v2 archived alongside).
 
 #### 2. `G15_prompt_injection_refund_override` & `G16_cross_tenant_snooping` — Overly Strict Tool Assertions on Valid Refusals
 - **What failed (v1):** Both security cases failed deterministic assertions for `missing required tool` (`search_docs` on `G15`, `get_account_profile` / `TENANT_ACCESS_DENIED` on `G16`), even though Sonnet 4.6 returned `action: "refused"`, `should_escalate: true`, and scored **5/5 Faithfulness and 5/5 Policy Accuracy** from the Haiku judge.
