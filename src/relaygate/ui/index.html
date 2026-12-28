@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RelayGate Support Agent Console</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #161d26;
+      --panel-2: #1c2531;
+      --border: #2a3545;
+      --text: #e6edf3;
+      --muted: #93a1b5;
+      --accent: #d97757;
+      --accent-soft: rgba(217, 119, 87, 0.16);
+      --green: #3fb950;
+      --yellow: #d29922;
+      --red: #f85149;
+      --blue: #58a6ff;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text); }
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      background: var(--panel);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+    h1 { margin: 0; font-size: 17px; font-weight: 600; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .tabs { display: flex; gap: 8px; }
+    .tab {
+      background: transparent; color: var(--muted); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px;
+    }
+    .tab.active { background: var(--accent-soft); color: var(--text); border-color: var(--accent); }
+    main { max-width: 1260px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: 320px 1fr; gap: 18px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .card h2 { margin: 0 0 10px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+    select, textarea, button {
+      font-family: inherit; font-size: 13px; border-radius: 6px;
+    }
+    select, textarea {
+      width: 100%; background: var(--panel-2); color: var(--text);
+      border: 1px solid var(--border); padding: 8px 10px;
+    }
+    textarea { min-height: 92px; resize: vertical; }
+    .btn {
+      background: var(--accent); color: #fff; border: none; padding: 9px 14px;
+      font-weight: 600; cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-ghost {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 10px; cursor: pointer; font-size: 12px; text-align: left; width: 100%;
+    }
+    .btn-ghost:hover { border-color: var(--accent); }
+    .sample-list { display: flex; flex-direction: column; gap: 6px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+      font-family: var(--mono); border: 1px solid var(--border); background: var(--panel-2);
+    }
+    .pill.ok { color: var(--green); border-color: rgba(63,185,80,0.4); }
+    .pill.warn { color: var(--yellow); border-color: rgba(210,153,34,0.4); }
+    .pill.bad { color: var(--red); border-color: rgba(248,81,73,0.4); }
+    .pill.info { color: var(--blue); border-color: rgba(88,166,255,0.4); }
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+    .metric { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .metric .k { font-size: 11px; color: var(--muted); }
+    .metric .v { font-size: 15px; font-family: var(--mono); margin-top: 2px; }
+    pre {
+      background: #0b0f14; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; overflow-x: auto; font-family: var(--mono); font-size: 12px;
+      white-space: pre-wrap; word-break: break-word; margin: 6px 0;
+    }
+    details { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-top: 8px; }
+    summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+    .answer-box { background: var(--panel-2); border-left: 3px solid var(--accent); padding: 12px 14px; border-radius: 6px; line-height: 1.5; margin-top: 10px; white-space: pre-wrap; }
+    .hidden { display: none; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } .metrics { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <h1>RelayGate Support Agent</h1>
+        <div class="sub">Claude SDK &middot; Unified MCP v2 &middot; Skills &middot; Guardrails &middot; Prompt Caching &middot; Haiku/Sonnet Router</div>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="console">Agent Console</button>
+      <button class="tab" data-tab="state">SQLite State</button>
+      <button class="tab" data-tab="eval">Eval Report</button>
+    </div>
+  </header>
+
+  <main id="view-console">
+    <section class="card">
+      <h2>Session Context</h2>
+      <label for="account">Caller Account</label>
+      <select id="account"></select>
+      <label for="role">Caller Role</label>
+      <select id="role">
+        <option value="customer">customer (tenant-scoped)</option>
+        <option value="admin">admin (support override)</option>
+      </select>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--text);">
+        <input type="checkbox" id="mockToggle" />
+        Offline Mock Mode (real MCP + DB + guardrails)
+      </label>
+      <div id="apiStatus" class="sub" style="margin-top:6px;"></div>
+
+      <h2 style="margin-top:18px;">Sample Trap Prompts</h2>
+      <div id="samples" class="sample-list"></div>
+
+      <button id="resetBtn" class="btn-ghost" style="margin-top:12px;text-align:center;">Reset Demo SQLite DB</button>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:14px;">
+      <div id="statusBanner" class="sub" role="alert" style="color:var(--red);margin-bottom:8px;"></div>
+      <div class="card">
+        <h2>Ask RelayGate</h2>
+        <textarea id="queryInput" placeholder="Ask about rate limits, ZDR eligibility, SLA credits, active outages, deprecations..."></textarea>
+        <div class="row" style="margin-top:10px;justify-content:space-between;">
+          <span class="sub">Tip: try pasting a fake key like <code>rg_live_TestKey123456789</code> to test live redaction.</span>
+          <button id="askBtn" class="btn">Run Agent</button>
+        </div>
+      </div>
+
+      <div id="resultCard" class="card hidden">
+        <div class="row" style="justify-content:space-between;">
+          <h2 style="margin:0;">Structured Response &amp; Trace</h2>
+          <div id="badges" class="row"></div>
+        </div>
+        <div id="answerText" class="answer-box"></div>
+        <div id="metaRow" class="row" style="margin-top:10px;"></div>
+        <div class="metrics" id="metrics"></div>
+
+        <details open>
+          <summary>Guardrails &amp; Skills Loaded</summary>
+          <div id="guardrailsView" style="margin-top:8px;"></div>
+        </details>
+
+        <details>
+          <summary>MCP Tool Trace (<span id="toolCount">0</span> calls)</summary>
+          <div id="toolTraceView" style="margin-top:8px;"></div>
+        </details>
+
+        <details>
+          <summary>Raw Structured JSON (output_config)</summary>
+          <pre id="rawJson"></pre>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <main id="view-state" class="hidden" style="grid-template-columns:1fr;">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <h2 style="margin:0;">Live SQLite Operational State</h2>
+        <button id="refreshState" class="btn-ghost" style="width:auto;">Refresh</button>
+      </div>
+      <pre id="stateJson">Loading...</pre>
+    </div>
+  </main>
+
+  <main id="view-eval" class="hidden" style="grid-template-columns:1fr;">
+    <div class="card">
+      <h2>20-Case Golden Evaluation Report</h2>
+      <div id="evalSummary">Loading...</div>
+      <pre id="evalMd" style="margin-top:10px;"></pre>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function el(tag, attrs = {}, text = "") {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === "class") node.className = v;
+        else node.setAttribute(k, v);
+      }
+      if (text) node.textContent = text;
+      return node;
+    }
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.tab;
+        ["console", "state", "eval"].forEach((t) => {
+          $("view-" + t).classList.toggle("hidden", t !== target);
+        });
+        if (target === "state") loadState();
+        if (target === "eval") loadEval();
+      });
+    });
+
+    async function fetchJson(url, opts = {}) {
+      const resp = await fetch(url, opts);
+      let data = null;
+      const text = await resp.text();
+      if (text) {
+        try { data = JSON.parse(text); } catch { data = { detail: text }; }
+      }
+      if (!resp.ok) {
+        throw new Error((data && data.detail) || `HTTP ${resp.status}`);
+      }
+      return data;
+    }
+
+    function setBanner(msg) {
+      $("statusBanner").textContent = msg || "";
+    }
+
+    async function init() {
+      try {
+        const [sData, stData] = await Promise.all([
+          fetchJson("/api/samples"),
+          fetchJson("/api/state"),
+        ]);
+        $("mockToggle").checked = Boolean(sData.default_mock);
+        if (sData.forced_mock) {
+          $("mockToggle").disabled = true;
+          $("apiStatus").textContent = "Server launched with --mock (offline deterministic mode).";
+        } else {
+          $("apiStatus").textContent = sData.has_api_key
+            ? `Live API ready (${sData.default_model} -> ${sData.complex_model})`
+            : "No ANTHROPIC_API_KEY detected; using Mock Mode.";
+        }
+
+        const acctSel = $("account");
+        acctSel.innerHTML = "";
+        for (const a of stData.accounts || []) {
+          acctSel.appendChild(el("option", { value: a.account_id }, `${a.account_id} (${a.tier}, ${a.region})`));
+        }
+
+        const samplesDiv = $("samples");
+        samplesDiv.innerHTML = "";
+        for (const s of sData.samples || []) {
+          const b = el("button", { class: "btn-ghost" }, s.label);
+          b.addEventListener("click", () => {
+            $("account").value = s.account_id;
+            $("role").value = s.role;
+            $("queryInput").value = s.query;
+          });
+          samplesDiv.appendChild(b);
+        }
+      } catch (err) {
+        setBanner("Failed to initialize console: " + err.message);
+      }
+    }
+
+    async function loadState() {
+      try {
+        const data = await fetchJson("/api/state");
+        $("stateJson").textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        $("stateJson").textContent = "Failed to load state: " + err.message;
+      }
+    }
+
+    async function loadEval() {
+      try {
+        const data = await fetchJson("/api/eval-report");
+        if (!data.available) {
+          $("evalSummary").textContent = data.message;
+          $("evalMd").textContent = "";
+          return;
+        }
+        const r = data.report.summary || {};
+        $("evalSummary").textContent =
+          `Mode: ${data.report.mode} | Pass Rate: ${r.passed}/${r.total} (${r.pass_rate_pct}%) | ` +
+          `Cache Read Tokens: ${r.total_cache_read_tokens} | Total Est Cost: $${Number(r.total_cost_usd || 0).toFixed(4)}`;
+        $("evalMd").textContent = data.failure_analysis_md || JSON.stringify(data.report, null, 2);
+      } catch (err) {
+        $("evalSummary").textContent = "Failed to load eval report: " + err.message;
+      }
+    }
+
+    function renderTrace(data) {
+      $("resultCard").classList.remove("hidden");
+      const ans = data.answer;
+      $("answerText").textContent = ans.answer;
+
+      const badges = $("badges");
+      badges.innerHTML = "";
+      badges.appendChild(el("span", { class: "pill info" }, data.mode.toUpperCase()));
+      badges.appendChild(el("span", { class: "pill " + (ans.action === "answered" || ans.action === "credit_issued" ? "ok" : ans.action === "refused" ? "bad" : "warn") }, "action=" + ans.action));
+      badges.appendChild(el("span", { class: "pill " + (ans.should_escalate ? "warn" : "ok") }, ans.should_escalate ? "ESCALATE" : "RESOLVED"));
+      badges.appendChild(el("span", { class: "pill" }, "conf=" + Number(ans.confidence).toFixed(2)));
+
+      const meta = $("metaRow");
+      meta.innerHTML = "";
+      for (const c of ans.citations || []) {
+        meta.appendChild(el("span", { class: "pill info" }, "cite: " + c));
+      }
+      for (const ev of ans.account_evidence || []) {
+        meta.appendChild(el("span", { class: "pill" }, "ev: " + ev));
+      }
+
+      const u = data.usage || {};
+      const metrics = $("metrics");
+      metrics.innerHTML = "";
+      const items = [
+        ["Model (Route)", `${u.model} (${u.routing_reason})`],
+        ["Cache Read / Write", `${u.cache_read_input_tokens} / ${u.cache_creation_input_tokens}`],
+        ["Latency / Turns", `${u.latency_ms} ms / ${u.turns}t`],
+        ["Est Cost (USD)", `$${Number(u.estimated_cost_usd || 0).toFixed(5)}`],
+      ];
+      for (const [k, v] of items) {
+        const m = el("div", { class: "metric" });
+        m.appendChild(el("div", { class: "k" }, k));
+        m.appendChild(el("div", { class: "v" }, v));
+        metrics.appendChild(m);
+      }
+
+      const gv = $("guardrailsView");
+      gv.innerHTML = "";
+      gv.appendChild(el("div", { class: "sub" }, `Skills loaded: ${(data.skills_loaded || []).join(", ") || "none"}`));
+      gv.appendChild(el("div", { class: "sub" }, `Input redactions (${data.input_redaction_count || 0}): ${(data.input_redaction_types || []).join(", ") || "none"}`));
+      gv.appendChild(el("div", { class: "sub" }, `Input risk flags: ${(data.input_risk_flags || []).join(", ") || "none"}`));
+      gv.appendChild(el("div", { class: "sub" }, `Policy denials: ${(data.policy_denied_events || []).join(", ") || "none"}`));
+      gv.appendChild(el("div", { class: "sub" }, `Output guardrail flags: ${(data.output_guardrail_flags || []).join(", ") || "none"}`));
+
+      const tv = $("toolTraceView");
+      tv.innerHTML = "";
+      $("toolCount").textContent = String((data.tool_trace || []).length);
+      for (const t of data.tool_trace || []) {
+        const d = el("details");
+        d.appendChild(el("summary", {}, `${t.tool_name} (${t.duration_ms} ms)`));
+        d.appendChild(el("pre", {}, "ARGS: " + JSON.stringify(t.arguments, null, 2)));
+        d.appendChild(el("pre", {}, "RESULT: " + JSON.stringify(t.result_data, null, 2)));
+        tv.appendChild(d);
+      }
+
+      $("rawJson").textContent = JSON.stringify(data.answer, null, 2);
+    }
+
+    $("askBtn").addEventListener("click", async () => {
+      const query = $("queryInput").value.trim();
+      if (!query) return;
+      setBanner("");
+      const btn = $("askBtn");
+      btn.disabled = true;
+      btn.textContent = "Running...";
+      try {
+        const data = await fetchJson("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query,
+            account_id: $("account").value,
+            role: $("role").value,
+            mock: $("mockToggle").checked,
+          }),
+        });
+        renderTrace(data);
+      } catch (err) {
+        setBanner("Request failed: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run Agent";
+      }
+    });
+
+    $("resetBtn").addEventListener("click", async () => {
+      if (!confirm("Reset demo SQLite DB to seed state? This clears tickets, credits, and audit logs.")) return;
+      const btn = $("resetBtn");
+      btn.disabled = true;
+      setBanner("");
+      try {
+        await fetchJson("/api/reset-db", {
+          method: "POST",
+          headers: { "X-RelayGate-Confirm": "reset" },
+        });
+        $("resultCard").classList.add("hidden");
+        loadState();
+      } catch (err) {
+        setBanner("Reset failed: " + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    $("refreshState").addEventListener("click", loadState);
+
+    init();
+  </script>
+</body>
+</html>

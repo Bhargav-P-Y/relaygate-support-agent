@@ -1,0 +1,49 @@
+[project]
+name = "relaygate-agent"
+version = "0.1.0"
+description = "Enterprise AI Gateway support and incident triage agent built with Claude SDK, unified FastMCP server, domain Skills, deterministic guardrails, prompt caching, structured outputs, and a 20-case golden eval suite."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "anthropic>=0.75.0,<3.0.0",
+    "fastapi>=0.115.0",
+    "mcp[cli]>=2.0.0,<3.0.0",
+    "pydantic>=2.7.0",
+    "python-dotenv>=1.0.0",
+    "pyyaml>=6.0.0",
+    "rank-bm25>=0.2.2",
+    "rich>=13.7.0",
+    "typer>=0.12.0",
+    "uvicorn>=0.30.0",
+]
+
+[project.scripts]
+relaygate = "relaygate.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/relaygate"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.27.0",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "ruff>=0.6.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]

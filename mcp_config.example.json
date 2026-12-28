@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "relaygate-support": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "/ABSOLUTE/PATH/TO/relaygate-agent",
+        "run",
+        "relaygate",
+        "mcp-serve"
+      ],
+      "env": {
+        "AUTO_CREDIT_CAP_USD": "500.0"
+      }
+    }
+  }
+}
