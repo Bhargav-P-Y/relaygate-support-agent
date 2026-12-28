@@ -2,7 +2,7 @@
 
 An end-to-end **Enterprise AI Gateway support and incident triage agent** built with the **Anthropic Claude SDK (`anthropic==2.25.0`)**, a **unified stdio MCP server (`mcp==2.4.1`)**, **progressive-disclosure Agent Skills**, **defense-in-depth deterministic guardrails**, **ephemeral prompt caching**, **strict JSON structured outputs (`output_config`)**, and a **20-case golden evaluation suite**.
 
-Built as a focused, production-minded project for **Anthropic's Applied AI Associate** role.
+
 
 ---
 
@@ -25,7 +25,7 @@ Enterprise AI platform support, solutions engineering, and ops teams repeatedly 
 flowchart TD
     User["User (CLI / FastAPI Web UI / Eval Runner)"] --> InGuard["Input Guardrails (PII/Secret Redaction + Injection Detection)"]
     InGuard --> Router["Model Router (Haiku 4.5 Default -> Sonnet 4.6 Complex/Risk)"]
-    Router --> Agent["Agent Orchestrator (Claude Messages API + Prompt Caching + LoopGuard)"]
+    Router --> Agent["Agent Orchestrator (Anthropic Python SDK -> Messages API + Prompt Caching + LoopGuard)"]
     Agent <-->|"stdio JSON-RPC"| MCP["Unified MCP Server (MCPServer v2 - 9 Tools)"]
     MCP --> Docs["BM25 Doc Index (12 Enterprise Docs w/ Traps)"]
     MCP --> Skills["Agent Skills (3 SKILL.md Runbooks)"]
@@ -36,8 +36,18 @@ flowchart TD
     OutGuard --> Trace["Validated Response + Full RunTrace Telemetry"]
 ```
 
+### Complexity-Based Model Routing (`route_model()` in `src/relaygate/agent.py`)
+Instead of sending every question to an expensive model, RelayGate routes each request deterministically before calling Claude:
+
+| Tier | Model | When It's Used | Live Eval Split |
+| --- | --- | --- | :---: |
+| **Default (Fast & Low-Cost)** | `claude-haiku-4-5` | Routine factual lookups (Batch API rules, prompt caching multipliers, HTTP `500` retries, SSO/SCIM pricing, changelog dates). | **6 / 20 cases** |
+| **Escalated (Complex & High-Risk)** | `claude-sonnet-4-6` | SLA credits/refunds, active outages/`529`, ZDR/legal addendums, model deprecations, old-doc conflicts (`1,000 RPM` / `old doc`), cross-tenant `acct_*` probes, prompt injections, exposed secrets, or queries `> 220` chars. | **14 / 20 cases** |
+
+*You can also force a single model via `CLAUDE_MODEL` in `.env` or `--model` on the CLI.*
+
 **External & Local APIs / Tools Used:**
-- **Anthropic Claude Messages API** (`claude-haiku-4-5` default, `claude-sonnet-4-6` for complex/risky queries, plus `messages.count_tokens()` for cache verification and optional Haiku judge for evals)
+- **Anthropic Python SDK (`anthropic==2.25.0`) -> Messages API** (`client.messages.create(...)` with `claude-haiku-4-5` default / `claude-sonnet-4-6` complex, `output_config`, and `cache_control`), plus `client.messages.count_tokens(...)` for prefix-size verification and optional Haiku judge for evals
 - **Unified stdio MCP Server (9 tools):** `search_docs`, `get_doc_section`, `load_skill`, `get_account_profile`, `get_invoices`, `list_active_incidents`, `calculate_sla_credit`, `issue_sla_credit`, `create_escalation_ticket` (also plug-and-play in Claude Desktop / Claude Code via [`mcp_config.example.json`](mcp_config.example.json))
 - **SQLite Operational DB** (accounts, invoices, incidents, tickets, credit requests, audit log)
 - **Local BM25 Doc Search** (12 Markdown policy docs with YAML `active` / `superseded` metadata)
