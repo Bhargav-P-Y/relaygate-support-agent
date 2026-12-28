@@ -41,4 +41,4 @@ RelayGate is a Python (`uv`) agent built on **Anthropic's Claude SDK (`anthropic
 - Built in **6 phases using strict TDD**, followed by an **independent `code-reviewer` audit after every phase**.
 - **44/44 pytest tests** pass (unit, security-regression, real stdio MCP subprocess round-trip, mocked Claude SDK integration, and FastAPI CSRF/TrustedHost/validation checks).
 - **`ruff check src tests evals`** passes with zero warnings or errors.
-- Live 20-case golden eval achieved **`74.6%` cache-read share** (`214,108` read tokens / `10,705` write tokens), cutting agent API spend from **$0.8398** (no cache) to **$0.3826** (**54.4% savings**).
+- Live 20-case golden eval v2 passed **19/20 (95.0%)** with **0 regressions** (up from 15/20 baseline), **20/20 judge-graded**, and **`72.8%` cache-read share** (`293,574` read / `11,291` write), cutting agent API spend from **$1.1139** (no cache) to **$0.5098** (**54.2% savings**).

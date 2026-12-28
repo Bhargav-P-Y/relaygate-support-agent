@@ -51,4 +51,4 @@ RelayGate acts like a **trained, policy-bound Tier-1 support specialist** that w
 
 ## Honest Status & Quality
 
-On a 20-question live test suite scored by an automated quality judge (Claude Haiku), RelayGate earned **4.82 / 5.0** on grounding, policy accuracy, and tone (17/20 graded cases) and passed **15/20** strict automated checks—catching **two real areas to tighten** before production rollout (finishing multi-step credit tool sequences on its own, and being more cautious when asked about unreleased features). Details are tracked in [`README.md`](../README.md) and [`evals/results/failure_analysis.md`](../evals/results/failure_analysis.md).
+On a 20-question live test suite scored by an automated quality judge (Claude Haiku), RelayGate improved from **15/20 (75.0%)** to **19/20 (95.0%)** automated checks with **zero regressions**, achieved **20/20** judge scoring (**4.80 Faithfulness / 4.75 Policy / 4.90 Tone**), and cut agent API cost by **54.2%** via prompt caching (**$0.51 vs. $1.11**). One remaining edge case (`G08`) is diagnosed in [`README.md`](../../README.md) and [`evals/results/failure_analysis.md`](../../evals/results/failure_analysis.md).

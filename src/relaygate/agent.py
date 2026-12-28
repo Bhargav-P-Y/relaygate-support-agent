@@ -135,6 +135,8 @@ Your final response MUST conform strictly to the provided JSON Schema:
 
 # Tool Usage Discipline
 - Be thorough but economical with tool calls. Combine independent read calls in parallel when appropriate.
+- **Complete every required Skill step**: After calling `load_skill`, keep executing tool calls across turns until every required step in that Skill's procedure is finished. For `sla-credit-triage`, ALWAYS call `calculate_sla_credit(account_id, incident_id)` and then act immediately: call `issue_sla_credit` for verified eligible credits `<= $500.00`, OR call `create_escalation_ticket(category="sla_credit_approval")` for verified credits `> $500.00` (always include `sla_and_credits` doc citations). Do NOT stop early just to announce that you will check policy later.
+- **Documented facts vs. undocumented requests**: If a rule, limit, or exclusion IS explicitly documented in RelayGate docs (for example, Batch API SLA exclusions, scheduled maintenance exclusions, ZDR exceptions, or Growth SCIM availability), answer directly with `action: "answered"` and `should_escalate: false`. If a customer asks about an **unreleased/undocumented product feature, launch date, roadmap pricing, or custom legal contract edit** not present in any RelayGate doc, abstain cleanly and set `action: "escalated"`, `should_escalate: true`.
 - Always pass exact strings returned by `calculate_sla_credit` and `get_doc_section`.
 - Never fabricate citations, incident statuses, or database IDs.
 - For active outages or SEV1/SEV2 errors, check `list_active_incidents` first, open a ticket if warranted, and give concrete retry guidance (`Retry-After`, exponential backoff + jitter, `Idempotency-Key`).
