@@ -34,7 +34,7 @@ RelayGate acts like a **trained, policy-bound Tier-1 support specialist** that w
 | Outcome | How RelayGate Delivers It |
 | --- | --- |
 | **Lower Risk** | Enforces strict spending caps ($500 max auto-credit), privacy gates (Enterprise + signed addendum only), and customer data boundaries in hard-coded rules—not just polite instructions. |
-| **Lower AI Operating Cost** | Sends easy questions to a fast, low-cost model (Claude Haiku 4.5) and reserves the stronger model (Claude Sonnet 4.6) only for tricky or high-risk cases. Paired with prompt caching, this cut the live 20-case test bill **in half** (**$0.38 vs. $0.84** — **54.4% saved**; roughly **$191 vs. $420/month** at 10,000 tickets). |
+| **Lower AI Operating Cost** | Sends easy questions to a fast, low-cost model (Claude Haiku 4.5) and reserves the stronger model (Claude Sonnet 4.6) only for tricky or high-risk cases. On the final v3 20-case run, prompt caching cut agent cost by **42.3%** (**$1.00 vs. $1.74**; roughly **$501 vs. $869/month** at 10,000 tickets). *(v1 baseline saved 54.4% before adding the final strict-JSON synthesis turn.)* |
 | **Faster, Consistent Answers** | Follows written step-by-step playbooks (Agent Skills) for billing credits, outages, and product deprecations, reducing variance between agents. |
 | **Auditability** | Every access check, denied request, credit, and escalation ticket is written to an audit log with supporting policy citations and a confidence score. |
 

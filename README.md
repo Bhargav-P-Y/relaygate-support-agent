@@ -15,7 +15,7 @@ Enterprise AI platform support, solutions engineering, and ops teams repeatedly 
 ## 2. Two Ways to Understand This Project
 
 - **For Engineers:** [docs/guides/explain_engineering.md](docs/guides/explain_engineering.md) — MCP v2 stdio architecture, caller-identity isolation, minimal child env allowlist, Haiku 4.5 prompt-caching threshold (`4,096` tokens), strict `output_config` JSON schemas, deterministic guardrail invariants, TDD + 6 code-review phases, and test coverage.
-- **For Business & Ops Users:** [docs/guides/explain_business.md](docs/guides/explain_business.md) — Plain-English summary of who it helps, how it prevents costly mistakes, how it routes simple vs. risky tickets, concrete customer examples, and how caching + routing cut AI operating costs by **54.4%**.
+- **For Business & Ops Users:** [docs/guides/explain_business.md](docs/guides/explain_business.md) — Plain-English summary of who it helps, how it prevents costly mistakes, how it routes simple vs. risky tickets, concrete customer examples, and how prompt caching cut v3 AI operating costs by **42.3%** (`54.4%` on v1 baseline).
 
 ---
 
@@ -148,8 +148,8 @@ Below is the full narrative of **what failed, why it happened, and exactly what 
 **Prerequisites:** Python `3.11+` and [`uv`](https://docs.astral.sh/uv/).
 
 ```bash
-git clone <YOUR_REPO_URL>
-cd relaygate-agent
+git clone https://github.com/Bhargav-P-Y/relaygate-support-agent.git
+cd relaygate-support-agent
 uv sync
 ```
 
@@ -204,15 +204,4 @@ relaygate-agent/
 ├── evals/               # 20-case golden_set.json, Haiku judge, runner & results/
 ├── tests/               # 44 unit, security-regression, stdio MCP, agent & UI tests
 └── .github/workflows/   # CI (ruff + pytest + offline 20-case eval)
-```
-
----
-
-## Publishing to GitHub
-
-```bash
-cd relaygate-agent
-git remote add origin https://github.com/<YOUR_USERNAME>/relaygate-agent.git
-git branch -M main
-git push -u origin main
 ```
